@@ -1,0 +1,70 @@
+/* 肺腑之言：動態層（2026-12-11，方向 A「呼吸網點」＋數字套準）
+ * - 一個循環 6 秒，和肺部原本的呼吸動畫同步（吸氣在 45% 達到最大）。
+ * - 背景網點只出現在內容欄（1120px）左右兩側空白，螢幕寬 1280px 以上才顯示；文字底下不會有東西在動。
+ * - 「暫停動畫」（html.motion-paused）、系統「減少動態」、高對比模式、列印時都不播放背景動態。
+ * - 只動 transform／opacity／背景位置／SVG 圓半徑，不影響版面。
+ * 移除此檔、js/motion.js 與各頁的引用即可回到沒有新動態的狀態。 */
+
+/* ---------- 背景：兩側網點太陽 ---------- */
+.bgm { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; display: none; }
+@media (min-width: 1280px) { .bgm { display: block; } }
+html.hc .bgm { display: none; }
+.bgm .side { position: absolute; width: 340px; height: 340px; opacity: .5;
+  -webkit-mask: radial-gradient(circle closest-side, #000 35%, transparent 100%); mask: radial-gradient(circle closest-side, #000 35%, transparent 100%);
+  animation: mo-breathe 6s ease-in-out infinite; }
+.bgm .left { left: calc(50% - 560px - 360px); top: 18vh; }
+.bgm .right { left: calc(50% + 560px + 20px); top: 38vh; animation-delay: -3s; }
+.bgm .dots { position: absolute; inset: -30%; animation: mo-spin 140s linear infinite;
+  background: radial-gradient(circle, var(--sky) 28%, transparent 30%) 0 0 / 14px 14px; }
+.bgm .right .dots { background-image: radial-gradient(circle, var(--coral) 28%, transparent 30%); animation-direction: reverse; }
+@keyframes mo-breathe { 0%, 100% { transform: scale(.9); } 45% { transform: scale(1.05); } }
+@keyframes mo-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 前景：只動插圖與裝飾帶 ---------- */
+/* 首頁主視覺：肺後方的網點隨吸氣放大（與 .lung 的 breathe 同一節奏） */
+.breath-art pattern circle { animation: mo-dot 6s ease-in-out infinite; }
+@keyframes mo-dot { 0%, 100% { r: 2.8px; } 45% { r: 4.4px; } }
+/* 區段標題上方的網點帶：緩慢流動（90px 是網點間距 9px 的整數倍，循環無接縫） */
+.section-title::before { animation: mo-flow 18s linear infinite; }
+@keyframes mo-flow { to { background-position: 90px 0; } }
+/* 單元插圖格：格內網點斜向漂移（120px 是 12px 間距的整數倍） */
+.panel-art { animation: mo-drift 24s linear infinite; }
+@keyframes mo-drift { to { background-position: 120px 120px; } }
+
+/* ---------- 數字套準：統計數字進場時從大錯位對準（只播一次）---------- */
+.stat.reveal .stat-num { transition: text-shadow .9s cubic-bezier(.2, .7, .2, 1) .15s; }
+.stat.reveal:not(.in) .stat-num { text-shadow: 14px 9px 0 var(--misreg); }
+/* 進場時錯位陰影滑入並淡出，最後不留陰影（2026-12-12） */
+.stat.reveal.in .stat-num { text-shadow: 0 0 0 transparent; }
+.stat.reveal:first-child:not(.in) .stat-num { text-shadow: 14px 9px 0 rgba(242, 193, 78, .7); }
+
+/* ---------- 暫停、減少動態、列印 ---------- */
+html.motion-paused *, html.motion-paused *::before, html.motion-paused *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .bgm { display: none !important; }
+  .breath-art pattern circle, .section-title::before, .panel-art { animation: none !important; }
+}
+@media print { .bgm { display: none !important; } }
+
+/* ---------- 動態點綴（2026-12-11，參考 Motion Library 的效果類型自行實作）---------- */
+/* 螢光筆劃記：卡片進場後，段落裡的粗體字由左到右畫上淡黃色螢光筆（只畫一次；危急卡片不加） */
+.page-card:not(.k-emergency) .prose p strong { background: linear-gradient(transparent 60%, rgba(242, 193, 78, .55) 60%) no-repeat 0 0 / 0% 100%;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size .9s cubic-bezier(.3, .7, .3, 1) .35s; }
+.page-card.in:not(.k-emergency) .prose p strong { background-size: 100% 100%; }
+/* 導覽連結：底線從左滑入 */
+.topnav a { text-decoration: none !important; background: linear-gradient(currentColor, currentColor) no-repeat 12px calc(100% - 4px) / 0 2px; transition: background-size .25s ease, color .15s; }
+.topnav a:hover, .topnav a.on { background-size: calc(100% - 24px) 2px; }
+/* 測驗選項：選取時右上角貼上一枚黃色打勾貼紙 */
+.q-opt::after { content: ""; position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); pointer-events: none;
+  background: var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='%2323323C' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
+  transform: scale(0) rotate(-30deg); transition: transform .28s cubic-bezier(.3, 1.6, .5, 1); }
+.q-opt:has(input:checked)::after { transform: scale(1) rotate(0); }
+/* 單元插圖：線條逐筆畫出，再填色（JS 加上 .draw 與 pathLength） */
+.panel-art svg .draw { stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0; animation: mo-draw 1.5s ease .2s forwards, mo-fill .6s ease 1.3s forwards; }
+@keyframes mo-draw { to { stroke-dashoffset: 0; } }
+@keyframes mo-fill { to { fill-opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .panel-art svg .draw { stroke-dasharray: none; stroke-dashoffset: 0; fill-opacity: 1; animation: none !important; }
+  .q-opt::after { transition: none; }
+}
+.stat-num { font-variant-numeric: tabular-nums; }
